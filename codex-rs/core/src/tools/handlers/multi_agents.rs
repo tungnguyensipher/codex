@@ -932,6 +932,9 @@ fn apply_spawn_agent_runtime_overrides(
     config: &mut Config,
     turn: &TurnContext,
 ) -> Result<(), FunctionCallError> {
+    config.model_provider_id = turn.config.model_provider_id.clone();
+    config.model_provider = turn.provider.clone();
+    config.active_profile = turn.config.active_profile.clone();
     config
         .permissions
         .approval_policy
@@ -1114,11 +1117,17 @@ mod tests {
         let manager = thread_manager();
         session.services.agent_control = manager.agent_control();
         let mut config = (*turn.config).clone();
+        config.model_provider_id = "custom-provider".to_string();
+        let mut custom_provider = turn.provider.clone();
+        custom_provider.name = "custom-provider".to_string();
+        custom_provider.base_url = Some("https://example.invalid/v1".to_string());
+        config.model_provider = custom_provider.clone();
         config
             .permissions
             .approval_policy
             .set(AskForApproval::OnRequest)
             .expect("approval policy should be set");
+        turn.provider = custom_provider;
         turn.approval_policy
             .set(AskForApproval::OnRequest)
             .expect("approval policy should be set");
@@ -1160,6 +1169,7 @@ mod tests {
             .config_snapshot()
             .await;
         assert_eq!(snapshot.approval_policy, AskForApproval::OnRequest);
+        assert_eq!(snapshot.model_provider_id, "custom-provider");
     }
 
     #[tokio::test]
